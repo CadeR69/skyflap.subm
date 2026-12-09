@@ -1,0 +1,88 @@
+// Input, game loop, and drawing.
+(function () {
+  const { CONFIG, createPlayer } = window.SkyFlapPlayer;
+  const canvas = document.getElementById('game');
+  const resetButton = document.getElementById('reset');
+  const ctx = canvas.getContext('2d');
+  const player = createPlayer();
+
+  const STEP = 1 / 120; // fixed time step: same physics on every screen refresh rate
+  let lastTime = null;
+  let accumulator = 0;
+  const showHitbox = new URLSearchParams(location.search).has('debug');
+
+  function reset() {
+    player.reset();
+    accumulator = 0;
+  }
+
+  // pointerdown covers both mouse click and touch, and fires once per tap.
+  canvas.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    player.boost();
+  });
+
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      if (event.target === resetButton) return; // let Space press the focused button
+      event.preventDefault(); // stop page scrolling
+      if (!event.repeat) player.boost(); // holding Space boosts only once
+    } else if (event.code === 'KeyR' && !event.repeat) {
+      reset();
+    }
+  });
+
+  resetButton.addEventListener('click', () => {
+    reset();
+    resetButton.blur(); // so the next Space press boosts again
+  });
+
+  function draw() {
+    ctx.fillStyle = '#8ecae6';
+    ctx.fillRect(0, 0, CONFIG.worldWidth, CONFIG.worldHeight);
+
+    const box = player.getHitbox();
+
+    // Original character: a small paper glider.
+    ctx.fillStyle = '#fb8500';
+    ctx.beginPath();
+    ctx.moveTo(box.x, box.y);
+    ctx.lineTo(box.x + box.width, box.y + box.height / 2);
+    ctx.lineTo(box.x, box.y + box.height);
+    ctx.lineTo(box.x + box.width * 0.3, box.y + box.height / 2);
+    ctx.closePath();
+    ctx.fill();
+
+    if (showHitbox) {
+      ctx.strokeStyle = '#d00000';
+      ctx.strokeRect(box.x, box.y, box.width, box.height);
+    }
+  }
+
+  function frame(time) {
+    if (lastTime !== null) {
+      // Cap the gap so returning to an inactive tab does not cause a huge jump.
+      accumulator += Math.min((time - lastTime) / 1000, 0.1);
+    }
+    lastTime = time;
+
+    while (accumulator >= STEP) {
+      player.update(STEP);
+      accumulator -= STEP;
+    }
+
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // Read-only access for later features (obstacles, scoring, collisions).
+  window.SkyFlap = Object.freeze({
+    getPosition: player.getPosition,
+    getHitbox: player.getHitbox,
+    getVelocity: player.getVelocity,
+    reset,
+  });
+
+  requestAnimationFrame(frame);
+})();

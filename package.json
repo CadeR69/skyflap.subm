@@ -1,0 +1,9 @@
+{
+  "name": "skyflap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An original one-tap flying game",
+  "scripts": {
+    "test": "node --test"
+  }
+}
